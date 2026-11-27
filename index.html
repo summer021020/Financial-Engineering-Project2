@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>選擇權二元樹模型評價 (CRR Model) - 18陳</title>
+  <style>
+    :root {
+      --excel-green: #217346;
+      --excel-green-dark: #185c37;
+      --header-bg: #f3f4f6;
+      --header-border: #d1d5db;
+      --cell-border: #e5e7eb;
+      --btn-blue: #4a86c5;
+      --btn-blue-hover: #3a73b0;
+      --btn-border: #2f5e91;
+      --input-bg: #fffef0;
+      --result-bg: #eef7f1;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Segoe UI", "Microsoft JhengHei", Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #f0f2f5;
+      color: #1f2937;
+    }
+
+    .app-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+      border: 1px solid #d1d5db;
+    }
+
+    /* Top Excel-like Ribbon / Title Bar */
+    .title-bar {
+      background-color: var(--excel-green);
+      color: #ffffff;
+      padding: 14px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .title-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-left h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .student-badge {
+      background-color: #ffffff;
+      color: var(--excel-green-dark);
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 4px 14px;
+      border-radius: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+      letter-spacing: 1px;
+    }
+
+    /* Formula & Parameter Info Bar */
+    .formula-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 16px;
+      background-color: #f9fafb;
+      border-bottom: 1px solid var(--header-border);
+      font-size: 0.9rem;
+      color: #4b5563;
+    }
+
+    .fx-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fx-label {
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-weight: bold;
+      color: #6b7280;
+      background: #e5e7eb;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .param-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      padding: 2px 10px;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 0.85rem;
+    }
+
+    /* Spreadsheet Wrapper */
+    .sheet-wrapper {
+      overflow-x: auto;
+      padding: 0;
+    }
+
+    table.excel-grid {
+      border-collapse: collapse;
+      width: 100%;
+      table-layout: fixed;
+      font-size: 0.92rem;
+    }
+
+    table.excel-grid th,
+    table.excel-grid td {
+      border: 1px solid var(--cell-border);
+      height: 30px;
+      padding: 2px 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Column & Row Headers */
+    table.excel-grid thead th {
+      background-color: var(--header-bg);
+      color: #374151;
+      font-weight: 600;
+      text-align: center;
+      border-bottom: 2px solid #cbd5e1;
+      border-right: 1px solid var(--header-border);
+      user-select: none;
+    }
+
+    table.excel-grid tbody th.row-num {
+      background-color: var(--header-bg);
+      color: #4b5563;
+      font-weight: 500;
+      text-align: center;
+      width: 42px;
+      border-right: 2px solid #cbd5e1;
+      border-bottom: 1px solid var(--header-border);
+      user-select: none;
+    }
+
+    .col-corner { width: 42px; }
+    .col-a { width: 125px; }
+    .col-b { width: 115px; }
+    .col-c { width: 55px; }
+    .col-d { width: 100px; }
+    .col-tree { width: 100px; }
+
+    /* Cell Styles */
+    .label-cell {
+      font-weight: 500;
+      color: #111827;
+      background-color: #ffffff;
+    }
+
+    .tree-title-cell {
+      font-weight: 700;
+      color: #1e3a8a;
+      background-color: #eff6ff;
+    }
+
+    .input-cell {
+      padding: 0 !important;
+      background-color: var(--input-bg);
+    }
+
+    .input-cell input,
+    .input-cell select {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      padding: 0 8px;
+      font-size: 0.92rem;
+      color: #111827;
+      outline: none;
+    }
+
+    .input-cell input {
+      text-align: right;
+      font-family: Consolas, "Courier New", monospace;
+    }
+
+    .input-cell select {
+      text-align: left;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .input-cell input:focus,
+    .input-cell select:focus {
+      box-shadow: inset 0 0 0 2px var(--excel-green);
+      background-color: #ffffff;
+    }
+
+    .num-cell {
+      text-align: right;
+      font-family: Consolas, "Courier New", monospace;
+      color: #1f2937;
+    }
+
+    .result-cell {
+      text-align: right;
+      font-family: Consolas, "Courier New", monospace;
+      font-weight: 700;
+      color: var(--excel-green-dark);
+      background-color: var(--result-bg);
+    }
+
+    .price-node {
+      background-color: #f8fafc;
+    }
+
+    .option-node {
+      background-color: #fefce8;
+    }
+
+    /* Macro Action Bar (Excel Shape Buttons) */
+    .macro-controls {
+      padding: 18px 24px;
+      background-color: #f8fafc;
+      border-top: 1px solid var(--header-border);
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .excel-macro-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 175px;
+      height: 52px;
+      padding: 0 22px;
+      background: linear-gradient(180deg, #5b9bd5 0%, #4472c4 100%);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 600;
+      border: 1.5px solid #2f5597;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+      transition: transform 0.1s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      user-select: none;
+    }
+
+    .excel-macro-btn:hover {
+      filter: brightness(1.06);
+      box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .excel-macro-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .excel-macro-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    .hint-text {
+      font-size: 0.85rem;
+      color: #6b7280;
+      margin-left: auto;
+    }
+
+    .footer-note {
+      padding: 10px 22px;
+      background: #ffffff;
+      border-top: 1px solid #e5e7eb;
+      font-size: 0.82rem;
+      color: #6b7280;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header -->
+    <div class="title-bar">
+      <div class="title-left">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <line x1="3" y1="9" x2="21" y2="9"></line>
+          <line x1="3" y1="15" x2="21" y2="15"></line>
+          <line x1="9" y1="9" x2="9" y2="21"></line>
+          <line x1="15" y1="9" x2="15" y2="21"></line>
+        </svg>
+        <h1>選擇權二元樹模型評價 (CRR Binomial Tree)</h1>
+      </div>
+      <div class="student-badge">學號後兩碼+姓：18陳</div>
+    </div>
+
+    <!-- Formula & Computed Parameters Bar -->
+    <div class="formula-bar">
+      <div class="fx-box">
+        <span class="fx-label">fx</span>
+        <span id="status-msg">就緒 — 請點擊「計算選擇權」執行 CRRTree() 或「清除樹」執行 ClearTree()</span>
+      </div>
+      <div class="param-pills" id="param-pills">
+        <span class="pill">dt = -</span>
+        <span class="pill">u = -</span>
+        <span class="pill">d = -</span>
+        <span class="pill">p = -</span>
+      </div>
+    </div>
+
+    <!-- Excel Worksheet Grid -->
+    <div class="sheet-wrapper">
+      <table class="excel-grid" id="excel-table">
+        <thead id="grid-head"></thead>
+        <tbody id="grid-body"></tbody>
+      </table>
+    </div>
+
+    <!-- Macro Buttons Area (Replicating Excel Blue Rounded Icons) -->
+    <div class="macro-controls">
+      <button type="button" class="excel-macro-btn" onclick="ClearTree()" title="執行巨集 ClearTree()">
+        <!-- Eraser / Clear Icon -->
+        <svg viewBox="0 0 24 24">
+          <path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0M4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z"/>
+        </svg>
+        <span>清除樹</span>
+      </button>
+
+      <button type="button" class="excel-macro-btn" onclick="CRRTree()" title="執行巨集 CRRTree()">
+        <!-- Calculator / Tree Icon -->
+        <svg viewBox="0 0 24 24">
+          <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm6 12H6v-1.4c0-2 4-3.1 6-3.1s6 1.1 6 3.1V18z" opacity="0"/>
+          <path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v4h10V4H7zm0 6v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2zm-8 4v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v6h2v-6h-2zm-8 4v2h2v-2H7zm4 0v2h2v-2h-2z"/>
+        </svg>
+        <span>計算選擇權</span>
+      </button>
+
+      <div class="hint-text">
+        提示：可直接修改 B1:B8 欄位參數（Spot, K, T, r, VoL, n, OpType, ExType），再點擊「計算選擇權」。
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <span>製作者：18陳 | 對應 VBA 巨集：<code>ClearTree()</code> &amp; <code>CRRTree()</code></span>
+      <span>OpType: C = 買權 (Call), P = 賣權 (Put) ｜ ExType: A = 美式 (American), E = 歐式 (European)</span>
+    </div>
+  </div>
+
+  <script>
+    // Convert 1-based column index to Excel column letters (1 -> A, 2 -> B, ...)
+    function colIndexToLetter(col) {
+      let temp = "";
+      let letter = "";
+      while (col > 0) {
+        temp = (col - 1) % 26;
+        letter = String.fromCharCode(temp + 65) + letter;
+        col = (col - temp - 1) / 26;
+      }
+      return letter;
+    }
+
+    // Format numbers similarly to Excel General format (up to 7 significant digits)
+    function formatExcelNumber(num) {
+      if (num === null || num === undefined || isNaN(num)) return "";
+      if (Math.abs(num) < 1e-12) return "0";
+      return Number(num.toPrecision(7)).toString();
+    }
+
+    // Build the Excel-style grid (at least 18 rows and 13 columns A..M, expanding if n > 7)
+    function buildGrid(minCols = 13, minRows = 18) {
+      const thead = document.getElementById("grid-head");
+      const tbody = document.getElementById("grid-body");
+
+      // Preserve current input values if re-building
+      const currentValues = {
+        Spot: document.getElementById("in-spot")?.value ?? "70",
+        K: document.getElementById("in-k")?.value ?? "80",
+        T: document.getElementById("in-t")?.value ?? "1",
+        rf: document.getElementById("in-r")?.value ?? "0.02",
+        vol: document.getElementById("in-vol")?.value ?? "0.2",
+        n: document.getElementById("in-n")?.value ?? "5",
+        OpType: document.getElementById("in-optype")?.value ?? "P",
+        ExType: document.getElementById("in-extype")?.value ?? "A",
+        OpVal: document.getElementById("cell-9-2")?.textContent ?? ""
+      };
+
+      // Header row
+      let headHtml = "<tr><th class='col-corner'></th>";
+      for (let c = 1; c <= minCols; c++) {
+        let cls = "col-tree";
+        if (c === 1) cls = "col-a";
+        else if (c === 2) cls = "col-b";
+        else if (c === 3) cls = "col-c";
+        else if (c === 4) cls = "col-d";
+        headHtml += `<th class="${cls}">${colIndexToLetter(c)}</th>`;
+      }
+      headHtml += "</tr>";
+      thead.innerHTML = headHtml;
+
+      // Body rows
+      const rowLabels = {
+        1: "Spot",
+        2: "K",
+        3: "T",
+        4: "r",
+        5: "VoL",
+        6: "n",
+        7: "OpType",
+        8: "ExType",
+        9: "選擇權價值="
+      };
+
+      let bodyHtml = "";
+      for (let r = 1; r <= minRows; r++) {
+        bodyHtml += `<tr><th class="row-num">${r}</th>`;
+        for (let c = 1; c <= minCols; c++) {
+          const cellId = `cell-${r}-${c}`;
+          if (c === 1 && rowLabels[r]) {
+            bodyHtml += `<td id="${cellId}" class="label-cell">${rowLabels[r]}</td>`;
+          } else if (c === 2 && r >= 1 && r <= 8) {
+            if (r === 1) {
+              bodyHtml += `<td class="input-cell"><input id="in-spot" type="number" step="any" value="${currentValues.Spot}"></td>`;
+            } else if (r === 2) {
+              bodyHtml += `<td class="input-cell"><input id="in-k" type="number" step="any" value="${currentValues.K}"></td>`;
+            } else if (r === 3) {
+              bodyHtml += `<td class="input-cell"><input id="in-t" type="number" step="any" value="${currentValues.T}"></td>`;
+            } else if (r === 4) {
+              bodyHtml += `<td class="input-cell"><input id="in-r" type="number" step="any" value="${currentValues.rf}"></td>`;
+            } else if (r === 5) {
+              bodyHtml += `<td class="input-cell"><input id="in-vol" type="number" step="any" value="${currentValues.vol}"></td>`;
+            } else if (r === 6) {
+              bodyHtml += `<td class="input-cell"><input id="in-n" type="number" min="1" max="50" step="1" value="${currentValues.n}"></td>`;
+            } else if (r === 7) {
+              bodyHtml += `<td class="input-cell">
+                <select id="in-optype">
+                  <option value="P" ${currentValues.OpType === "P" ? "selected" : ""}>P</option>
+                  <option value="C" ${currentValues.OpType === "C" ? "selected" : ""}>C</option>
+                </select>
+              </td>`;
+            } else if (r === 8) {
+              bodyHtml += `<td class="input-cell">
+                <select id="in-extype">
+                  <option value="A" ${currentValues.ExType === "A" ? "selected" : ""}>A</option>
+                  <option value="E" ${currentValues.ExType === "E" ? "selected" : ""}>E</option>
+                </select>
+              </td>`;
+            }
+          } else if (c === 2 && r === 9) {
+            bodyHtml += `<td id="${cellId}" class="result-cell">${currentValues.OpVal}</td>`;
+          } else {
+            bodyHtml += `<td id="${cellId}"></td>`;
+          }
+        }
+        bodyHtml += "</tr>";
+      }
+      tbody.innerHTML = bodyHtml;
+    }
+
+    function setCell(r, c, val, className = "") {
+      const cell = document.getElementById(`cell-${r}-${c}`);
+      if (!cell) return;
+      cell.textContent = val;
+      cell.className = className;
+    }
+
+    // VBA Macro: Sub ClearTree()
+    // Range("d1:m18").ClearContents
+    function ClearTree() {
+      const table = document.getElementById("excel-table");
+      const totalRows = table.tBodies[0].rows.length;
+      const totalCols = table.tHead.rows[0].cells.length - 1;
+
+      // Clear D1 up to the end of the tree area (at least D1:M18)
+      const maxR = Math.max(18, totalRows);
+      const maxC = Math.max(13, totalCols);
+
+      for (let r = 1; r <= maxR; r++) {
+        for (let c = 4; c <= maxC; c++) {
+          setCell(r, c, "", "");
+        }
+      }
+      // Also clear B9 (選擇權價值=)
+      setCell(9, 2, "", "result-cell");
+
+      document.getElementById("param-pills").innerHTML = `
+        <span class="pill">dt = -</span>
+        <span class="pill">u = -</span>
+        <span class="pill">d = -</span>
+        <span class="pill">p = -</span>
+      `;
+      document.getElementById("status-msg").textContent = "已執行 ClearTree()：已清除樹狀結構內容。";
+    }
+
+    // VBA Macro: Sub CRRTree()
+    function CRRTree() {
+      const Spot = parseFloat(document.getElementById("in-spot").value);
+      const K = parseFloat(document.getElementById("in-k").value);
+      const T = parseFloat(document.getElementById("in-t").value);
+      const rf = parseFloat(document.getElementById("in-r").value);
+      const vol = parseFloat(document.getElementById("in-vol").value);
+      const n = parseInt(document.getElementById("in-n").value, 10);
+      const OpType = document.getElementById("in-optype").value;
+      const ExType = document.getElementById("in-extype").value;
+
+      if (isNaN(Spot) || isNaN(K) || isNaN(T) || isNaN(rf) || isNaN(vol) || isNaN(n) || n < 1 || T <= 0 || vol <= 0) {
+        alert("請輸入有效的數值參數（Spot, K, T > 0, r, VoL > 0, 期數 n >= 1）！");
+        return;
+      }
+
+      // Ensure grid is large enough if n is larger than default
+      const neededCols = Math.max(13, 5 + n);
+      const neededRows = Math.max(18, 10 + n);
+      buildGrid(neededCols, neededRows);
+      ClearTree();
+
+      const dt = T / n;
+      const u = Math.exp(vol * Math.pow(dt, 0.5));
+      const d = 1 / u;
+      const p = (Math.exp(rf * dt) - d) / (u - d);
+
+      // Update intermediate parameter pills
+      document.getElementById("param-pills").innerHTML = `
+        <span class="pill">dt = ${formatExcelNumber(dt)}</span>
+        <span class="pill">u = ${formatExcelNumber(u)}</span>
+        <span class="pill">d = ${formatExcelNumber(d)}</span>
+        <span class="pill">p = ${formatExcelNumber(p)}</span>
+      `;
+
+      // Tree for stock price: S(0..n, 1..n+1)
+      const S = Array.from({ length: n + 1 }, () => Array(n + 2).fill(0));
+      setCell(1, 4, "價格樹", "tree-title-cell");
+      setCell(1, 5, formatExcelNumber(Spot), "num-cell price-node");
+      S[0][1] = Spot;
+
+      for (let t = 1; t <= n; t++) {
+        for (let j = 1; j <= t + 1; j++) {
+          S[t][j] = Spot * Math.pow(u, t - j + 1) * Math.pow(d, j - 1);
+          setCell(j, 5 + t, formatExcelNumber(S[t][j]), "num-cell price-node");
+        }
+      }
+
+      // Calculate Terminal Price for Calls and Puts
+      const Op = Array.from({ length: n + 1 }, () => Array(n + 2).fill(0));
+      for (let j = 1; j <= n + 1; j++) {
+        if (OpType === "C") {
+          Op[n][j] = Math.max(S[n][j] - K, 0);
+        } else if (OpType === "P") {
+          Op[n][j] = Math.max(K - S[n][j], 0);
+        }
+      }
+
+      // Calculate Remaining entries for Calls and Puts
+      setCell(10, 4, "選擇權樹", "tree-title-cell");
+      const disc = Math.exp(-rf * dt);
+
+      for (let t = n - 1; t >= 0; t--) {
+        for (let j = 1; j <= t + 1; j++) {
+          const continuation = disc * (p * Op[t + 1][j] + (1 - p) * Op[t + 1][j + 1]);
+          if (ExType === "A") {
+            if (OpType === "C") {
+              Op[t][j] = Math.max(S[t][j] - K, continuation);
+              setCell(9 + j, 5 + t, formatExcelNumber(Op[t][j]), "num-cell option-node");
+            } else if (OpType === "P") {
+              Op[t][j] = Math.max(K - S[t][j], continuation);
+              setCell(9 + j, 5 + t, formatExcelNumber(Op[t][j]), "num-cell option-node");
+            }
+          } else if (ExType === "E") {
+            Op[t][j] = continuation;
+            setCell(9 + j, 5 + t, formatExcelNumber(Op[t][j]), "num-cell option-node");
+          }
+        }
+      }
+
+      // Output Option Price at Cells(9, 2)
+      setCell(9, 2, formatExcelNumber(Op[0][1]), "result-cell");
+      document.getElementById("status-msg").textContent =
+        `已執行 CRRTree()：${ExType === "A" ? "美式" : "歐式"}${OpType === "C" ? "買權" : "賣權"}評價完成，選擇權價值 = ${formatExcelNumber(Op[0][1])}`;
+    }
+
+    // Initialize spreadsheet and calculate default values on load
+    window.addEventListener("DOMContentLoaded", () => {
+      buildGrid(13, 18);
+      CRRTree();
+    });
+  </script>
+</body>
+</html>
